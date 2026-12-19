@@ -11,7 +11,12 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="MediMao HQ">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="manifest" href="manifest.webmanifest">
+  <script>
+    /* iPhone/iPad: ห้ามมี manifest เพราะ iOS จะใช้ start_url แทนลิงก์ส่วนตัว (?k=) ตอนเพิ่มลงหน้าโฮม
+       Android/คอม: ใส่ manifest ได้ (แอปที่ติดตั้งใช้ที่เก็บข้อมูลร่วมกับเบราว์เซอร์ จึงจำลิงก์ได้) */
+    (function () { var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      if (!ios) { var l = document.createElement('link'); l.rel = 'manifest'; l.href = 'manifest.webmanifest'; document.head.appendChild(l); } })();
+  </script>
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" href="icons/favicon.ico" sizes="48x48">
   <link rel="icon" type="image/svg+xml" href="icons/favicon.svg">
@@ -443,6 +448,11 @@ h1{font-weight:600;letter-spacing:-.005em}
 .gate-rule{display:block;width:48px;height:1px;background:rgba(244,163,64,.6)}
 .gate p{font-size:16px;line-height:1.6} .gate .gate-sub{font-size:14px;color:var(--on-band-2);margin-top:-8px}
 .gate-c{position:absolute;bottom:calc(24px + var(--safe-b));font-size:11px;color:#8E8CA8}
+.gate-f{display:flex;flex-wrap:wrap;gap:8px;width:100%;max-width:340px;margin-top:6px}
+.gate-in{flex:1;min-width:0;min-height:46px;border-radius:12px;border:1px solid rgba(243,237,228,.25);background:rgba(243,237,228,.07);color:var(--on-band);padding:0 14px;font:inherit;font-size:16px}
+.gate-in::placeholder{color:var(--on-band-2)}
+.gate-f .btn{min-height:46px;background:var(--amb);color:#1A1D3B;border:0;font-weight:600}
+.gate-err{width:100%;font-size:13px;color:#F4B25E;min-height:18px;text-align:left}
 .boot{color:var(--mut2)}
 .pill,.ch{white-space:nowrap}
 .filters .ch{flex:none}
@@ -759,24 +769,39 @@ function apiPost(fn, args) {
       .then(function (t) {
         if (done) return; done = true; clearTimeout(timer);
         var o = null; try { o = JSON.parse(t); } catch (e) { }
-        if (!o || typeof o.ok !== 'boolean') return rej(new Error('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้'));
+        if (!o || typeof o.ok !== 'boolean') { var e2 = new Error('Apps Script ตอบกลับไม่ถูกต้อง'); e2.code = 'NET'; return rej(e2); }
         if (o.ok) return res(o.data);
         if (o.code === 'BAD_LINK') { badLink(); }
         var err = new Error(o.message || 'เกิดข้อผิดพลาด'); err.code = o.code; rej(err);
-      }, function () { if (done) return; done = true; clearTimeout(timer); rej(new Error('ออฟไลน์อยู่')); });
+      }, function () {
+        if (done) return; done = true; clearTimeout(timer);
+        var err = new Error(navigator.onLine === false ? 'ออฟไลน์อยู่' : 'ติดต่อ Apps Script ไม่ได้'); err.code = navigator.onLine === false ? 'OFFLINE' : 'NET'; rej(err);
+      });
   });
 }
 /** หน้าเข้าใช้ (โหมด GitHub): ไม่มีลิงก์ / ลิงก์ถูกยกเลิก / ยังไม่ได้ตั้ง config.js */
 function badLink(none) {
   try { var last = localStorage.getItem('mmhq2.last'); localStorage.removeItem('mmhq2.k'); if (!none && last) { localStorage.removeItem('mmhq2.last'); last = JSON.parse(last); localStorage.removeItem('mmhq2.snap.' + last); localStorage.removeItem('mmhq2.outbox.' + last); } } catch (e) { }
-  gate(none ? 'เปิดจากลิงก์ส่วนตัวที่ได้รับ' : 'ลิงก์นี้ใช้ไม่ได้แล้ว', none ? 'ขอลิงก์จาก Owner แล้วแตะเปิดในมือถือ' : 'ขอลิงก์ใหม่จาก Owner');
+  gate(none ? 'เปิดจากลิงก์ส่วนตัวที่ได้รับ' : 'ลิงก์นี้ใช้ไม่ได้แล้ว', none ? 'แตะลิงก์ที่ได้รับ หรือคัดลอกมาวางด้านล่าง' : 'ขอลิงก์ใหม่จาก Owner แล้ววางด้านล่าง', true);
 }
-function gate(title, sub) {
+function gate(title, sub, paste) {
   if (gate.shown) return; gate.shown = true; S.d = null;
   document.getElementById('nav').hidden = true; document.getElementById('fab').hidden = true;
   var v = document.getElementById('view'); v.innerHTML = '';
   v.appendChild(h('div', { class: 'gate', role: 'main' }, brandMark(88), rawSvg(WORDMARK_SVG, 'wm'), h('div', { class: 'gate-hq' }, 'HQ'), h('i', { class: 'gate-rule' }),
-    h('p', null, title), h('p', { class: 'gate-sub' }, sub), h('span', { class: 'gate-c' }, '© 2026 MediMao by ChiepzzGolf')));
+    h('p', null, title), h('p', { class: 'gate-sub' }, sub), paste ? pasteLinkForm() : null, h('span', { class: 'gate-c' }, '© 2026 MediMao by ChiepzzGolf')));
+}
+/** วางลิงก์ส่วนตัวเอง (กันกรณีเปิดจากไอคอนแล้วไม่มีลิงก์ติดมา) */
+function pasteLinkForm() {
+  var inp = h('input', { type: 'text', inputmode: 'url', autocapitalize: 'off', spellcheck: 'false', class: 'gate-in', placeholder: 'วางลิงก์ส่วนตัวตรงนี้', autocomplete: 'off', 'aria-label': 'ลิงก์ส่วนตัว' });
+  var err = h('div', { class: 'gate-err', role: 'alert' });
+  function go_() {
+    var m = /[?&]k=([A-Za-z0-9_-]{24,80})/.exec(inp.value.trim());
+    if (!m) { err.textContent = 'ลิงก์ไม่ถูกต้อง ต้องมี ?k=… ต่อท้าย'; return; }
+    try { localStorage.setItem('mmhq2.k', m[1]); } catch (e) { }
+    location.replace(location.pathname + '?k=' + m[1]);
+  }
+  return h('form', { class: 'gate-f', onsubmit: function (e) { e.preventDefault(); go_(); } }, inp, h('button', { class: 'btn', type: 'submit' }, 'เข้าใช้'), err);
 }
 function pagesConfigOk() { return window.HQ.dev === true || /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(window.HQ.exec); }
 
@@ -888,7 +913,7 @@ function load(silent) {
     if (!canEdit() && S.tab === 'meeting') S.tab = 'today';
     render();
   }).catch(function (err) {
-    renderBlocked({ user: { ok: false, reason: 'ERROR' }, error: err.message });
+    renderBlocked({ user: { ok: false, reason: 'ERROR' }, error: err.message, code: err.code });
   });
 }
 function renderBlocked(b) {
@@ -903,6 +928,9 @@ function renderBlocked(b) {
   if (u.reason === 'NOT_REGISTERED') msg('ขอสิทธิ์เข้าใช้', 'warn', [{ text: 'บัญชีนี้ยังไม่อยู่ในรายชื่อผู้ใช้ ส่งอีเมลด้านล่างให้ Chiep หรือ Golf เพื่อขอสิทธิ์' }, { email: u.email }]);
   else if (u.reason === 'INACTIVE') msg('สิทธิ์ถูกปิดอยู่', 'warn', [{ text: 'บัญชีนี้ถูกปิดสิทธิ์ ติดต่อ Chiep หรือ Golf' }, { email: u.email }]);
   else if (u.reason === 'NO_EMAIL') msg('อ่านอีเมลของบัญชีไม่ได้', 'danger', [{ text: 'ลองออกจากบัญชี Google อื่นให้เหลือบัญชีเดียวแล้วเปิดใหม่ หรือแจ้ง Chiep ให้ตรวจค่า deploy' }], true);
+  else if (PAGES) msg('เปิดข้อมูลไม่ได้', 'danger', [{ text: b.error || '' }].concat(b.code === 'NET' ? [
+    { text: 'เช็กที่ Apps Script → Deploy → Manage deployments → ✏️' }, { text: '• Execute as: Me · Who has access: Anyone (ไม่ใช่ "Anyone with Google account")' },
+    { text: '• Version: New version แล้วกด Deploy' }, { text: '• URL ใน config.js ต้องเป็น Web app URL ที่ลงท้าย /exec (ไม่ใช่ /dev หรือลิงก์ของ Sheet)' }] : []), true);
   else msg('เปิดข้อมูลไม่ได้', 'danger', [{ text: 'ถ้าเพิ่งได้รับเชิญ ให้ตรวจว่าได้รับการแชร์ Google Sheet แล้ว' }, { text: b.error || '' }], true);
   v.appendChild(card);
 }
@@ -1326,7 +1354,7 @@ load = function (silent) {
   }).catch(function (err) {
     if (err && err.code === 'BAD_LINK') return;
     if (S.d) { toast('ออฟไลน์อยู่ · ใช้ข้อมูลล่าสุดในเครื่อง', { kind: 'danger' }); return; }
-    renderBlocked({ user: { ok: false, reason: 'ERROR' }, error: err.message });
+    renderBlocked({ user: { ok: false, reason: 'ERROR' }, error: err.message, code: err.code });
   });
 };
 refresh = function () { if (S.outbox.length) { flush(); toast('กำลังบันทึก…'); return; } return load(true).then(function () { toast('อัปเดตแล้ว'); }); };
