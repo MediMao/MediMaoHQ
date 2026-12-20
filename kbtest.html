@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <!-- หน้าทดสอบคีย์บอร์ด: ไม่มีโค้ดของแอปเลย · เพิ่มลงหน้าโฮมแยก แล้วแตะช่องพิมพ์ -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>KB Test</title>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="KB Test">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <style>
+    body { margin: 0; font: 16px -apple-system, system-ui, sans-serif; background: #F5EFE6; color: #1A1D3B; padding: calc(16px + env(safe-area-inset-top)) 16px 16px; }
+    h1 { font-size: 20px; margin: 0 0 6px; }
+    .info { font-size: 13px; color: #4A4D5B; margin-bottom: 12px; line-height: 1.5; }
+    label { display: block; font-weight: 600; margin: 14px 0 6px; }
+    input, textarea { width: 100%; box-sizing: border-box; font-size: 16px; padding: 12px; border: 2px solid #1A1D3B; border-radius: 12px; background: #fff; }
+    button { font: inherit; padding: 10px 14px; border-radius: 10px; border: 0; background: #1A1D3B; color: #F5EFE6; margin: 10px 8px 0 0; }
+    #log { margin-top: 14px; font: 12px ui-monospace, Menlo, monospace; background: #fff; border-radius: 10px; padding: 10px; white-space: pre-wrap; max-height: 260px; overflow: auto; }
+    .sheet { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-radius: 20px 20px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); box-shadow: 0 -6px 24px rgba(0,0,0,.15); display: none; }
+    .sheet.on { display: block; }
+  </style>
+</head>
+<body>
+  <h1>ทดสอบคีย์บอร์ด</h1>
+  <div class="info" id="info"></div>
+  <label for="a">1. ช่องธรรมดา</label>
+  <input id="a" type="text" placeholder="แตะแล้วพิมพ์">
+  <label for="b">2. กล่องข้อความ</label>
+  <textarea id="b" rows="2" placeholder="แตะแล้วพิมพ์"></textarea>
+  <button type="button" id="openSheet">3. เปิดกล่องแบบแอป (ชิดล่างจอ)</button>
+  <button type="button" id="copy">คัดลอกผล</button>
+  <div id="log" aria-live="polite"></div>
+  <div class="sheet" id="sheet">
+    <label for="c">ช่องในกล่องชิดล่าง</label>
+    <input id="c" type="text" placeholder="แตะแล้วพิมพ์">
+    <button type="button" id="closeSheet">ปิด</button>
+  </div>
+  <script>
+  (function () {
+    var t0 = Date.now(), logEl = document.getElementById('log'), lines = [];
+    var vv = window.visualViewport;
+    function sz() { return 'จอ ' + window.innerHeight + (vv ? ' / มองเห็น ' + Math.round(vv.height) : ''); }
+    function log(m) { var s = ((Date.now() - t0) / 1000).toFixed(2) + 's  ' + m; lines.push(s); logEl.textContent = lines.slice(-40).join('\n'); logEl.scrollTop = 1e6; }
+    var ios = (/OS (\d+[_\d]*) like Mac/.exec(navigator.userAgent) || [])[1];
+    document.getElementById('info').textContent =
+      'เปิดจาก: ' + (navigator.standalone ? 'หน้าโฮม ✓' : 'Safari (ยังไม่ได้เพิ่มลงหน้าโฮม)') + ' · iOS ' + (ios ? ios.replace(/_/g, '.') : '?') + ' · ' + sz();
+    log('เริ่ม · ' + sz());
+    ['a', 'b', 'c'].forEach(function (id) {
+      var el = document.getElementById(id);
+      el.addEventListener('touchstart', function () { log('แตะช่อง ' + id); }, { passive: true });
+      el.addEventListener('focus', function () { log('ช่อง ' + id + ' ได้โฟกัส · ' + sz()); setTimeout(function () { log('0.8 วิหลังโฟกัส · ' + sz() + (vv && vv.height < window.innerHeight * 0.85 ? ' → คีย์บอร์ดน่าจะขึ้น' : ' → ความสูงไม่เปลี่ยน')); }, 800); });
+      el.addEventListener('blur', function () { log('ช่อง ' + id + ' เสียโฟกัส'); });
+      el.addEventListener('input', function () { log('พิมพ์ได้ ✓ (' + el.value.length + ' ตัว)'); });
+    });
+    if (vv) vv.addEventListener('resize', function () { log('จอเปลี่ยนขนาด · ' + sz()); });
+    window.addEventListener('resize', function () { log('หน้าเปลี่ยนขนาด · ' + sz()); });
+    document.getElementById('openSheet').onclick = function () { document.getElementById('sheet').classList.add('on'); log('เปิดกล่องชิดล่าง'); };
+    document.getElementById('closeSheet').onclick = function () { document.getElementById('sheet').classList.remove('on'); };
+    document.getElementById('copy').onclick = function () {
+      var txt = document.getElementById('info').textContent + '\n' + lines.join('\n');
+      if (navigator.clipboard) navigator.clipboard.writeText(txt).then(function () { log('คัดลอกแล้ว'); }, function () { log('คัดลอกไม่ได้ ให้แคปหน้าจอแทน'); });
+    };
+  })();
+  </script>
+</body>
+</html>
